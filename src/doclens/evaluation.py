@@ -2,6 +2,7 @@
 hand-labelled gold fields, plus reading-order accuracy on the report
 fixture. Numbers describe these fixtures only."""
 from __future__ import annotations
+
 from dataclasses import dataclass
 
 from .models import Document, Field

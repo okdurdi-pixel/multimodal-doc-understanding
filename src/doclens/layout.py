@@ -9,6 +9,7 @@ otherwise top-to-bottom. This handles the common two-column report and the
 single-column invoice without a learned model.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
 
 from .models import Block, Document

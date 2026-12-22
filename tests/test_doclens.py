@@ -3,10 +3,23 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from doclens import (Block, Document, chunk_document, classify, correct_block,  # noqa: E402
-                     degraded_scan_doc, detect_columns, evaluate_fields,
-                     extract_table, invoice_doc, process, reading_order,
-                     report_doc, route_document, run_evaluation)
+from doclens import (  # noqa: E402
+    Block,
+    Document,
+    chunk_document,
+    classify,
+    correct_block,
+    degraded_scan_doc,
+    detect_columns,
+    evaluate_fields,
+    extract_table,
+    invoice_doc,
+    process,
+    reading_order,
+    report_doc,
+    route_document,
+    run_evaluation,
+)
 from doclens.samples import INVOICE_GOLD, REPORT_READING_ORDER  # noqa: E402
 
 

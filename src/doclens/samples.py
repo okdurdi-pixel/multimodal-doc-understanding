@@ -4,6 +4,7 @@ token read as "1,2O0.00"). They are NOT output of a real OCR engine, and
 evaluation numbers computed on them measure this pipeline on these
 fixtures only — see README."""
 from __future__ import annotations
+
 from .models import Block, Document
 
 

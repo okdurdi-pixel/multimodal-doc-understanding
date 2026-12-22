@@ -3,6 +3,7 @@ per-block confidence, as an OCR engine (Tesseract, a cloud OCR API, a VLM)
 would emit. No OCR or vision model runs in this repo, and nothing here
 claims otherwise — the pipeline starts where OCR output ends."""
 from __future__ import annotations
+
 from dataclasses import dataclass, field
 
 

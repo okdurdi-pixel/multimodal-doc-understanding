@@ -7,6 +7,7 @@ preserved for downstream consumers. No ruling-line detection is claimed —
 input cells come from the (simulated) OCR block stream.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
 
 from .models import Block

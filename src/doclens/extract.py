@@ -6,6 +6,7 @@ model (0/O, 1/l, rn/m, plus a domain dictionary); every correction is
 returned alongside the raw text so a reviewer can audit or revert it.
 """
 from __future__ import annotations
+
 import re
 from dataclasses import dataclass
 
@@ -107,7 +108,7 @@ def extract_fields(ordered: list[ClassifiedBlock]) -> tuple[list[Field], list[Co
         text, corr = correct_block(cb.block)
         corrections += corr
         texts.append((cb, text))
-    for i, (cb, text) in enumerate(texts):
+    for _i, (cb, text) in enumerate(texts):
         for name, patterns in FIELD_LABELS.items():
             if name in seen:
                 continue

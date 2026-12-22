@@ -1,5 +1,6 @@
 """Chunking by layout for RAG, VLM/LLM routing, and the full pipeline."""
 from __future__ import annotations
+
 from dataclasses import dataclass, field
 
 from .extract import Correction, confidence_report, correct_block, extract_fields
@@ -20,15 +21,16 @@ def chunk_document(ordered: list[ClassifiedBlock], tables: list[TableGrid],
     def flush():
         if not buf:
             return
-        text = "\n".join(correct_block(cb.block)[0] for cb in buf)
         prefix = f"[{heading}] " if heading else ""
         # Split oversized sections on block boundaries, keeping the heading.
         parts: list[list[ClassifiedBlock]] = [[]]
         size = 0
         for cb in buf:
             if size + len(cb.block.text) > max_chars and parts[-1]:
-                parts.append([]); size = 0
-            parts[-1].append(cb); size += len(cb.block.text) + 1
+                parts.append([])
+                size = 0
+            parts[-1].append(cb)
+            size += len(cb.block.text) + 1
         for part in parts:
             chunks.append(Chunk(
                 id=f"chunk-{len(chunks) + 1}", kind="section", page=part[0].block.page,
@@ -85,13 +87,17 @@ def route_document(doc: Document, tables: list[TableGrid]) -> RoutingDecision:
     table_cells = sum(t.n_rows * t.n_cols for t in tables)
     score = 0
     if report["avg"] < 0.80:
-        score += 2; reasons.append(f"avg OCR confidence {report['avg']} < 0.80")
+        score += 2
+        reasons.append(f"avg OCR confidence {report['avg']} < 0.80")
     if report["low_fraction"] > 0.25:
-        score += 2; reasons.append(f"{report['low_fraction']:.0%} of blocks below 0.75 confidence")
+        score += 2
+        reasons.append(f"{report['low_fraction']:.0%} of blocks below 0.75 confidence")
     if image_ratio > 0.15:
-        score += 2; reasons.append(f"images cover {image_ratio:.0%} of page area")
+        score += 2
+        reasons.append(f"images cover {image_ratio:.0%} of page area")
     if table_cells > 60:
-        score += 1; reasons.append(f"dense table structure ({table_cells} cells)")
+        score += 1
+        reasons.append(f"dense table structure ({table_cells} cells)")
     if not reasons:
         reasons.append(f"avg OCR confidence {report['avg']}, no significant image content")
     if score >= 4:
