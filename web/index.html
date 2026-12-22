@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doclens — document understanding pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fafafa;--surface:#fff;--ink:#18181b;--muted:#71717a;--line:#e4e4e7;--accent:#b45309;--accent-soft:#fffbeb;--bad:#b91c1c;--ok:#15803d}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5}
+.mono{font-family:"IBM Plex Mono",monospace}
+header{display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line);background:var(--surface)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}
+.logo svg{color:var(--accent)}
+header .sub{color:var(--muted);font-size:13px}
+header .spacer{flex:1}
+.badge{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:224px 1fr 336px;min-height:calc(100vh - 65px)}
+nav{border-right:1px solid var(--line);padding:16px;background:var(--surface)}
+nav h3,.inspector h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px}
+nav h3:first-child{margin-top:0}
+.docbtn{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:6px;padding:8px;font:inherit;font-size:13px;cursor:pointer}
+.docbtn:hover{border-color:var(--line);background:var(--bg)}
+.docbtn.active{border-color:var(--accent);background:var(--accent-soft)}
+.docbtn small{display:block;color:var(--muted)}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px;padding:6px 0;cursor:pointer}
+.note{font-size:12px;color:var(--muted)}
+main{padding:24px;min-width:0}
+.page{background:var(--surface);border:1px solid var(--line);border-radius:8px;position:relative;width:100%;aspect-ratio:612/792;max-height:78vh;margin:0 auto}
+.block{position:absolute;border:1px solid var(--line);border-radius:3px;padding:1px 4px;font-size:11px;overflow:hidden;cursor:pointer;background:rgba(255,255,255,.85);white-space:nowrap;text-overflow:ellipsis}
+.block:hover{border-color:var(--accent)}
+.block.sel{border-color:var(--accent);background:var(--accent-soft);z-index:2}
+.block.low{border-color:var(--bad);color:var(--bad)}
+.block.header,.block.footer{color:var(--muted);border-style:dashed}
+.block.heading{font-weight:700}
+.block.table_cell{background:#fafafa;font-family:"IBM Plex Mono",monospace;font-size:10.5px}
+.block.image{background:#f4f4f5;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.order{position:absolute;top:-8px;left:-8px;background:var(--accent);color:#fff;border-radius:999px;width:16px;height:16px;font-size:10px;display:flex;align-items:center;justify-content:center;z-index:3}
+.inspector{border-left:1px solid var(--line);padding:16px;background:var(--surface);font-size:13px;overflow-y:auto;max-height:calc(100vh - 65px)}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--line)}
+.kv span:first-child{color:var(--muted)}
+.conf{font-family:"IBM Plex Mono",monospace}
+.route{border:1px solid var(--accent);background:var(--accent-soft);border-radius:6px;padding:10px 12px}
+.route b{text-transform:uppercase;letter-spacing:.04em}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500}
+.chunk{border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px;font-size:12.5px}
+.chunk .meta{color:var(--muted);font-size:11.5px;margin-bottom:4px}
+.corr{color:var(--bad);font-size:12.5px;padding:2px 0}
+footer{padding:16px 24px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}nav,.inspector{border:none;border-bottom:1px solid var(--line);max-height:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>Doclens</div>
+  <div class="sub">Layout analysis, table extraction, field extraction, RAG chunking, text/vision routing</div>
+  <div class="spacer"></div><span class="badge">input: simulated OCR blocks</span>
+</header>
+<div class="layout">
+  <nav>
+    <h3>Document</h3><div id="docs"></div>
+    <h3>Overlays</h3>
+    <label class="toggle"><input type="checkbox" id="showOrder" checked> Reading-order numbers</label>
+    <label class="toggle"><input type="checkbox" id="showLow" checked> Highlight low confidence</label>
+    <h3>Honesty note</h3>
+    <p class="note">Blocks, coordinates and confidences are hand-authored fixtures that imitate OCR output, including errors like “Inv0ice”. No OCR engine or vision model runs in this demo or in the Python package; the pipeline starts where OCR output ends.</p>
+  </nav>
+  <main><div class="page" id="page"></div></main>
+  <aside class="inspector">
+    <h3>Routing decision</h3><div id="routing"></div>
+    <h3>Extracted fields</h3><div id="fields"></div>
+    <h3>OCR corrections (logged)</h3><div id="corrections"></div>
+    <h3>Table grid</h3><div id="table"></div>
+    <h3>RAG chunks</h3><div id="chunks"></div>
+    <h3>Selected block</h3><div id="selected" class="note">Click a block on the page.</div>
+  </aside>
+</div>
+<footer>Browser demo re-implements the Python pipeline in JavaScript over the same fixtures. Reference implementation: <span class="mono">src/doclens</span>.</footer>
+<script>
+const DOCS = {"invoice": {"title": "Invoice INV-2024-1042", "w": 612.0, "h": 792.0, "blocks": [{"id": "h1", "text": "ACME SUPPLIES LTD", "x0": 48, "y0": 28, "x1": 300, "y1": 48, "conf": 0.98, "fs": 16, "kind": "text"}, {"id": "h2", "text": "Tax Invoice", "x0": 48, "y0": 52, "x1": 200, "y1": 62, "conf": 0.97, "fs": 11, "kind": "text"}, {"id": "f1", "text": "Inv0ice No: INV-2024-1042", "x0": 380, "y0": 90, "x1": 560, "y1": 106, "conf": 0.62, "fs": 11.0, "kind": "text"}, {"id": "f2", "text": "Invoice Date: 2024-11-03", "x0": 380, "y0": 110, "x1": 560, "y1": 126, "conf": 0.95, "fs": 11.0, "kind": "text"}, {"id": "f3", "text": "Due Date: 2024-12-03", "x0": 380, "y0": 130, "x1": 560, "y1": 146, "conf": 0.94, "fs": 11.0, "kind": "text"}, {"id": "f4", "text": "Bill To: Cedar Labs", "x0": 48, "y0": 90, "x1": 300, "y1": 106, "conf": 0.96, "fs": 11.0, "kind": "text"}, {"id": "f5", "text": "Email: accounts@cedarlabs.example", "x0": 48, "y0": 110, "x1": 340, "y1": 126, "conf": 0.93, "fs": 11.0, "kind": "text"}, {"id": "f6", "text": "Phone: +91 72040 00000", "x0": 48, "y0": 130, "x1": 300, "y1": 146, "conf": 0.91, "fs": 11.0, "kind": "text"}, {"id": "t00", "text": "Description", "x0": 48, "y0": 190, "x1": 260, "y1": 206, "conf": 0.97, "fs": 11.0, "kind": "table_cell"}, {"id": "t01", "text": "Qty", "x0": 300, "y0": 190, "x1": 340, "y1": 206, "conf": 0.96, "fs": 11.0, "kind": "table_cell"}, {"id": "t02", "text": "Unit Price", "x0": 380, "y0": 190, "x1": 470, "y1": 206, "conf": 0.96, "fs": 11.0, "kind": "table_cell"}, {"id": "t03", "text": "Amount", "x0": 490, "y0": 190, "x1": 560, "y1": 206, "conf": 0.97, "fs": 11.0, "kind": "table_cell"}, {"id": "t10", "text": "Analytics Suite", "x0": 48, "y0": 214, "x1": 260, "y1": 230, "conf": 0.95, "fs": 11.0, "kind": "table_cell"}, {"id": "t11", "text": "2", "x0": 300, "y0": 214, "x1": 340, "y1": 230, "conf": 0.98, "fs": 11.0, "kind": "table_cell"}, {"id": "t12", "text": "499.00", "x0": 380, "y0": 214, "x1": 470, "y1": 230, "conf": 0.97, "fs": 11.0, "kind": "table_cell"}, {"id": "t13", "text": "998.00", "x0": 490, "y0": 214, "x1": 560, "y1": 230, "conf": 0.96, "fs": 11.0, "kind": "table_cell"}, {"id": "t20", "text": "Support Plan", "x0": 48, "y0": 238, "x1": 260, "y1": 254, "conf": 0.94, "fs": 11.0, "kind": "table_cell"}, {"id": "t21", "text": "4", "x0": 300, "y0": 238, "x1": 340, "y1": 254, "conf": 0.97, "fs": 11.0, "kind": "table_cell"}, {"id": "t22", "text": "99.00", "x0": 380, "y0": 238, "x1": 470, "y1": 254, "conf": 0.95, "fs": 11.0, "kind": "table_cell"}, {"id": "t23", "text": "396.00", "x0": 490, "y0": 238, "x1": 560, "y1": 254, "conf": 0.95, "fs": 11.0, "kind": "table_cell"}, {"id": "t30", "text": "Training Day", "x0": 48, "y0": 262, "x1": 260, "y1": 278, "conf": 0.93, "fs": 11.0, "kind": "table_cell"}, {"id": "t31", "text": "1", "x0": 300, "y0": 262, "x1": 340, "y1": 278, "conf": 0.96, "fs": 11.0, "kind": "table_cell"}, {"id": "t32", "text": "399.00", "x0": 380, "y0": 262, "x1": 470, "y1": 278, "conf": 0.94, "fs": 11.0, "kind": "table_cell"}, {"id": "t33", "text": "399.00", "x0": 490, "y0": 262, "x1": 560, "y1": 278, "conf": 0.94, "fs": 11.0, "kind": "table_cell"}, {"id": "s1", "text": "Subtotal: $1,793.00", "x0": 380, "y0": 300, "x1": 560, "y1": 316, "conf": 0.95, "fs": 11.0, "kind": "text"}, {"id": "s2", "text": "Tax (10%): $179.30", "x0": 380, "y0": 320, "x1": 560, "y1": 336, "conf": 0.92, "fs": 11.0, "kind": "text"}, {"id": "s3", "text": "Tota1: $1,972.30", "x0": 380, "y0": 340, "x1": 560, "y1": 358, "conf": 0.58, "fs": 13, "kind": "text"}, {"id": "n1", "text": "Payrnent terms: net 30 days. Late payrnent incurs 1.5% monthly interest.", "x0": 48, "y0": 390, "x1": 560, "y1": 420, "conf": 0.66, "fs": 11.0, "kind": "text"}, {"id": "ft1", "text": "Page 1 of 1 \u2014 Acme Supplies Ltd", "x0": 48, "y0": 748, "x1": 340, "y1": 762, "conf": 0.9, "fs": 11.0, "kind": "text"}]}, "report": {"title": "Two-column ops review", "w": 612.0, "h": 792.0, "blocks": [{"id": "rh", "text": "QUARTERLY OPERATIONS REVIEW", "x0": 48, "y0": 30, "x1": 420, "y1": 50, "conf": 0.98, "fs": 15, "kind": "text"}, {"id": "rt", "text": "Executive Summary", "x0": 48, "y0": 84, "x1": 560, "y1": 104, "conf": 0.97, "fs": 16, "kind": "text"}, {"id": "l1", "text": "Revenue grew for the third consecutive quarter, driven by enterprise renewals.", "x0": 48, "y0": 124, "x1": 290, "y1": 168, "conf": 0.96, "fs": 11.0, "kind": "text"}, {"id": "l2", "text": "Churn fell to 1.8 percent after the onboarding redesign shipped in August.", "x0": 48, "y0": 178, "x1": 290, "y1": 222, "conf": 0.95, "fs": 11.0, "kind": "text"}, {"id": "l3", "text": "Support response time improved from nine hours to under four hours.", "x0": 48, "y0": 232, "x1": 290, "y1": 276, "conf": 0.94, "fs": 11.0, "kind": "text"}, {"id": "r1", "text": "Risks remain concentrated in two supplier contracts renewing in January.", "x0": 322, "y0": 124, "x1": 564, "y1": 168, "conf": 0.95, "fs": 11.0, "kind": "text"}, {"id": "r2", "text": "Hiring is approved for three engineering roles in the Bangalore office.", "x0": 322, "y0": 178, "x1": 564, "y1": 222, "conf": 0.96, "fs": 11.0, "kind": "text"}, {"id": "r3", "text": "The next review will cover the annual planning assumptions in detail.", "x0": 322, "y0": 232, "x1": 564, "y1": 276, "conf": 0.93, "fs": 11.0, "kind": "text"}, {"id": "rf", "text": "Confidential \u2014 internal distribution only", "x0": 48, "y0": 748, "x1": 380, "y1": 762, "conf": 0.9, "fs": 11.0, "kind": "text"}]}, "degraded": {"title": "Degraded scan + signature image", "w": 612.0, "h": 792.0, "blocks": [{"id": "d1", "text": "Scanned Agreement", "x0": 48, "y0": 84, "x1": 400, "y1": 108, "conf": 0.71, "fs": 16, "kind": "text"}, {"id": "d2", "text": "This agreernent is rnade between the parties named below.", "x0": 48, "y0": 124, "x1": 560, "y1": 150, "conf": 0.55, "fs": 11.0, "kind": "text"}, {"id": "d3", "text": "The custorner agrees to the payrnent schedule in appendix A.", "x0": 48, "y0": 160, "x1": 560, "y1": 186, "conf": 0.58, "fs": 11.0, "kind": "text"}, {"id": "d4", "text": "Signature and company seal appear in the image region.", "x0": 48, "y0": 196, "x1": 560, "y1": 222, "conf": 0.62, "fs": 11.0, "kind": "text"}, {"id": "img1", "text": "[image: signature + seal]", "x0": 48, "y0": 260, "x1": 560, "y1": 560, "conf": 0.4, "fs": 11.0, "kind": "image"}, {"id": "d5", "text": "Date: 2024-10-01", "x0": 48, "y0": 600, "x1": 300, "y1": 620, "conf": 0.68, "fs": 11.0, "kind": "text"}]}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const DOMAIN={inv0ice:"invoice",tota1:"total",payrnent:"payment",custorner:"customer",am0unt:"amount",subtota1:"subtotal"};
+let current="invoice", selected=null;
+
+function classify(b,doc){
+  if(b.kind==="image")return"image"; if(b.kind==="table_cell")return"table_cell";
+  if(b.y1<=64)return"header"; if(b.y0>=doc.h-64)return"footer";
+  if(b.fs>=14)return"heading"; return"body";
+}
+function readingOrder(doc){
+  const bs=doc.blocks.map(b=>({...b,role:classify(b,doc)}));
+  const headers=bs.filter(b=>b.role==="header").sort((a,b)=>a.y0-b.y0);
+  const footers=bs.filter(b=>b.role==="footer").sort((a,b)=>a.y0-b.y0);
+  const cells=bs.filter(b=>b.role==="table_cell").sort((a,b)=>a.y0-b.y0||a.x0-b.x0);
+  let body=bs.filter(b=>!["header","footer","table_cell"].includes(b.role));
+  const full=body.filter(b=>(b.x1-b.x0)>0.6*doc.w).sort((a,b)=>a.y0-b.y0);
+  const rest=body.filter(b=>!full.includes(b));
+  let ordered=[],cursor=-1;
+  const bandOrder=band=>{
+    // column clustering by x-overlap, column-major when columns overlap vertically
+    const cols=[];
+    [...band].sort((a,b)=>a.x0-b.x0).forEach(b=>{
+      const c=cols.find(c=>Math.min(b.x1,c.x1)-Math.max(b.x0,c.x0)>0.4*Math.min(b.x1-b.x0,c.x1-c.x0));
+      if(c){c.items.push(b);c.x0=Math.min(c.x0,b.x0);c.x1=Math.max(c.x1,b.x1)}else cols.push({x0:b.x0,x1:b.x1,items:[b]});
+    });
+    cols.sort((a,b)=>a.x0-b.x0);
+    const overlap=cols.length>1&&cols.some((c,i)=>cols.some((d,j)=>j>i&&Math.min(Math.max(...c.items.map(x=>x.y1)),Math.max(...d.items.map(x=>x.y1)))-Math.max(Math.min(...c.items.map(x=>x.y0)),Math.min(...d.items.map(x=>x.y0)))>20));
+    return overlap?cols.flatMap(c=>c.items.sort((a,b)=>a.y0-b.y0)):[...band].sort((a,b)=>a.y0-b.y0||a.x0-b.x0);
+  };
+  full.forEach(sep=>{ordered.push(...bandOrder(rest.filter(b=>cursor<(b.y0+b.y1)/2&&(b.y0+b.y1)/2<(sep.y0+sep.y1)/2)));ordered.push(sep);cursor=(sep.y0+sep.y1)/2});
+  ordered.push(...bandOrder(rest.filter(b=>(b.y0+b.y1)/2>cursor)));
+  if(cells.length){const top=Math.min(...cells.map(b=>b.y0));const idx=ordered.filter(b=>(b.y0+b.y1)/2<top).length;ordered.splice(idx,0,...cells)}
+  return[...headers,...ordered,...footers];
+}
+function correct(b){
+  if(b.conf>=0.75)return{text:b.text,corr:[]};
+  const corr=[];const text=b.text.split(" ").map(tok=>{
+    const low=tok.toLowerCase().replace(/[.,:;]$/,"");
+    if(DOMAIN[low]){let f=DOMAIN[low];if(tok[0]===tok[0].toUpperCase())f=f[0].toUpperCase()+f.slice(1);f+=tok.slice(tok.replace(/[.,:;]$/,"").length);corr.push([b.id,tok,f]);return f}
+    return tok}).join(" ");
+  return{text,corr};
+}
+const LABELS={invoice_number:/invoice\s*(?:no\.?|number|#)/i,invoice_date:/invoice\s*date|^date/i,due_date:/due\s*date/i,
+ subtotal:/subtotal/i,tax:/(?:tax|vat|gst)(?:\s*\(\d+%\))?/i,total:/(?<![a-z])(?:grand\s*)?total(?:\s*due)?|amount\s*due/i,
+ email:/e-?mail/i,phone:/phone/i,customer:/bill\s*to|customer/i};
+function extractFields(ordered){
+  const fields=[],seen=new Set(),allCorr=[];
+  const texts=ordered.filter(b=>!["header","footer","image"].includes(b.role)).map(b=>{const c=correct(b);allCorr.push(...c.corr);return{b,text:c.text}});
+  for(const{b,text}of texts)for(const[name,pat]of Object.entries(LABELS)){
+    if(seen.has(name))continue;
+    const m=text.match(new RegExp(pat.source+"\\s*:\\s*(.+)$","i"));
+    if(m&&m[1].trim()){let v=m[1].trim();
+      if(["subtotal","tax","total"].includes(name)){const a=v.match(/[$€₹]?\s*[\d,]+\.\d{2}/);if(a)v=a[0].replace(/[,\s]/g,"")}
+      fields.push({name,value:v,conf:b.conf,from:b.id});seen.add(name)}
+  }
+  return{fields,corr:allCorr};
+}
+function tableGrid(ordered){
+  const cells=ordered.filter(b=>b.role==="table_cell");if(!cells.length)return null;
+  const rows=[];[...cells].sort((a,b)=>(a.y0+a.y1)/2-(b.y0+b.y1)/2).forEach(c=>{
+    const r=rows.find(r=>Math.min(c.y1,r.y1)-Math.max(c.y0,r.y0)>0.5*Math.min(c.y1-c.y0,r.y1-r.y0));
+    if(r){r.items.push(c);r.y0=Math.min(r.y0,c.y0);r.y1=Math.max(r.y1,c.y1)}else rows.push({y0:c.y0,y1:c.y1,items:[c]})});
+  rows.sort((a,b)=>a.y0-b.y0);
+  const colX=[...new Set(cells.map(c=>Math.round(c.x0/10)*10))].sort((a,b)=>a-b);
+  const cols=[];colX.forEach(x=>{if(!cols.length||x-cols[cols.length-1]>30)cols.push(x)});
+  return rows.map(r=>cols.map(x=>{const c=r.items.find(i=>Math.abs(i.x0-x)<=30);return c?c.text:""}));
+}
+function routing(doc,grid){
+  const avg=doc.blocks.reduce((s,b)=>s+b.conf,0)/doc.blocks.length;
+  const low=doc.blocks.filter(b=>b.conf<0.75).length/doc.blocks.length;
+  const img=doc.blocks.filter(b=>b.kind==="image").reduce((s,b)=>s+(b.x1-b.x0)*(b.y1-b.y0),0)/(doc.w*doc.h);
+  let score=0;const reasons=[];
+  if(avg<0.80){score+=2;reasons.push("avg OCR confidence "+avg.toFixed(2)+" < 0.80")}
+  if(low>0.25){score+=2;reasons.push(Math.round(low*100)+"% of blocks below 0.75 confidence")}
+  if(img>0.15){score+=2;reasons.push("images cover "+Math.round(img*100)+"% of page area")}
+  if(grid&&grid.length*grid[0].length>60){score+=1;reasons.push("dense table structure")}
+  if(!reasons.length)reasons.push("avg OCR confidence "+avg.toFixed(2)+", no significant image content");
+  return{route:score>=4?"vision":score>=2?"hybrid":"text",reasons,cost:score>=4?8:score>=2?3.5:1};
+}
+function render(){
+  const doc=DOCS[current],ordered=readingOrder(doc);
+  const pos=Object.fromEntries(ordered.map((b,i)=>[b.id,i+1]));
+  $("page").innerHTML=ordered.map(b=>`<div class="block ${b.role} ${$("showLow").checked&&b.conf<0.75?"low":""} ${selected===b.id?"sel":""}" data-id="${b.id}"
+    style="left:${b.x0/doc.w*100}%;top:${b.y0/doc.h*100}%;width:${(b.x1-b.x0)/doc.w*100}%;height:${Math.max(2.2,(b.y1-b.y0)/doc.h*100)}%" title="${esc(b.text)} (conf ${b.conf})">
+    ${$("showOrder").checked?`<span class="order">${pos[b.id]}</span>`:""}${esc(b.text)}</div>`).join("");
+  document.querySelectorAll(".block").forEach(el=>el.onclick=()=>{selected=el.dataset.id;
+    const b=ordered.find(x=>x.id===selected);const c=correct(b);
+    $("selected").innerHTML=`<div class="kv"><span>id / role</span><span class="mono">${b.id} · ${b.role}</span></div>
+     <div class="kv"><span>confidence</span><span class="conf">${b.conf}</span></div>
+     <div class="kv"><span>box</span><span class="mono">${b.x0},${b.y0} → ${b.x1},${b.y1}</span></div>
+     <p style="margin-top:6px">${esc(b.text)}</p>${c.text!==b.text?`<p class="corr">corrected: ${esc(c.text)}</p>`:""}`;
+    render()});
+  const{fields,corr}=extractFields(ordered),grid=tableGrid(ordered),route=routing(doc,grid);
+  $("routing").innerHTML=`<div class="route"><b>${route.route}</b> · relative cost ${route.cost} unit(s)/page
+    <div class="note">${route.reasons.map(esc).join("<br>")}</div></div>`;
+  $("fields").innerHTML=fields.length?fields.map(f=>`<div class="kv"><span>${f.name}</span><span><b>${esc(f.value)}</b> <span class="conf">${f.conf}</span></span></div>`).join(""):'<p class="note">No labelled fields found.</p>';
+  $("corrections").innerHTML=corr.length?corr.map(c=>`<div class="corr mono">${c[0]}: ${esc(c[1])} → ${esc(c[2])}</div>`).join(""):'<p class="note">None. High-confidence text is never rewritten.</p>';
+  $("table").innerHTML=grid?`<table>${grid.map((r,i)=>`<tr>${r.map(c=>i?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join("")}</tr>`).join("")}</table>`:'<p class="note">No table cells in this document.</p>';
+  let heading="",chunks=[],buf=[];
+  const flush=()=>{if(buf.length)chunks.push({kind:"section",heading,text:buf.join(" ")});buf=[]};
+  ordered.forEach(b=>{if(["header","footer","image","table_cell"].includes(b.role))return;
+    if(b.role==="heading"){flush();heading=correct(b).text;return}buf.push(correct(b).text)});
+  flush();if(grid)chunks.push({kind:"table",heading,text:grid.map(r=>r.join(" | ")).join("\n")});
+  $("chunks").innerHTML=chunks.map((c,i)=>`<div class="chunk"><div class="meta">chunk-${i+1} · ${c.kind}${c.heading?" · heading: "+esc(c.heading):""}</div>${esc(c.text).replace(/\n/g,"<br>")}</div>`).join("");
+  document.querySelectorAll(".docbtn").forEach(b=>b.classList.toggle("active",b.dataset.doc===current));
+}
+$("docs").innerHTML=Object.entries(DOCS).map(([k,d])=>`<button class="docbtn" data-doc="${k}" type="button">${d.title}<small>${d.blocks.length} blocks · simulated OCR</small></button>`).join("");
+document.querySelectorAll(".docbtn").forEach(b=>b.onclick=()=>{current=b.dataset.doc;selected=null;render()});
+$("showOrder").onchange=render;$("showLow").onchange=render;
+render();
+</script>
+</body>
+</html>
